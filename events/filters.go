@@ -11,6 +11,28 @@ import (
 	"github.com/0x2142/frigate-notify/models"
 )
 
+// notificationsAllowed checks that notifications are enabled & the camera is not excluded
+func notificationsAllowed(id, camera string) bool {
+	// Check if notifications are currently disabled
+	if !config.Internal.Status.Notifications.Enabled {
+		log.Info().
+			Str("event_id", id).
+			Msg("Event dropped - Notifications currently disabled.")
+		return false
+	}
+
+	// Skip excluded cameras
+	if slices.Contains(config.ConfigData.Frigate.Cameras.Exclude, camera) {
+		log.Info().
+			Str("event_id", id).
+			Str("camera", camera).
+			Msg("Event dropped - Camera Excluded")
+		return false
+	}
+
+	return true
+}
+
 // checkEventFilters processes incoming event through configured filters to determine if it should generate a notification
 func checkEventFilters(event models.Event) bool {
 	// Check if audio event
@@ -19,18 +41,8 @@ func checkEventFilters(event models.Event) bool {
 		return false
 	}
 
-	// Check if notifications are currently disabled
-	if !config.Internal.Status.Notifications.Enabled {
-		log.Info().Msg("Event dropped - Notifications currently disabled.")
-		return false
-	}
-
-	// Skip excluded cameras
-	if slices.Contains(config.ConfigData.Frigate.Cameras.Exclude, event.Camera) {
-		log.Info().
-			Str("event_id", event.ID).
-			Str("camera", event.Camera).
-			Msg("Event dropped - Camera Excluded")
+	// Check if notifications are enabled & camera is not excluded
+	if !notificationsAllowed(event.ID, event.Camera) {
 		return false
 	}
 

@@ -1,9 +1,11 @@
 package config
 
 import (
+	"net"
 	"testing"
 
 	"github.com/0x2142/frigate-notify/models"
+	"github.com/0x2142/frigate-notify/util"
 )
 
 func TestValidateAppMode(t *testing.T) {
@@ -513,5 +515,45 @@ func TestValidateCooldown(t *testing.T) {
 				t.Errorf("got errors %v, want %d", errors, tc.want)
 			}
 		})
+	}
+}
+
+func TestValidateKVTemplates(t *testing.T) {
+	good := []map[string]string{{"Authorization": "Bearer abc"}, {"X-Camera": "{{ .Camera }}"}}
+	if msg := validateKVTemplates("Test", good); msg != "" {
+		t.Errorf("Expected no error, got: %v", msg)
+	}
+	bad := []map[string]string{{"Authorization": "Bearer abc"}, {"X-Camera": "{{ .Camera "}}
+	if msg := validateKVTemplates("Test", bad); msg == "" {
+		t.Errorf("Expected template error, got none")
+	}
+}
+
+// Unreachable Frigate server should be reported as a failure after the configured attempts
+func TestValidateFrigateServerUnreachable(t *testing.T) {
+	// Grab a free local port, then close it so nothing is listening
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "http://" + listener.Addr().String()
+	listener.Close()
+
+	originalTimeout, originalAttempts := util.HTTPTimeout, util.HTTPMaxAttempts
+	defer func() { util.HTTPTimeout, util.HTTPMaxAttempts = originalTimeout, originalAttempts }()
+	util.HTTPTimeout, util.HTTPMaxAttempts = 2, 1
+
+	c := Config{}
+	c.Frigate.Server = url
+	c.Frigate.StartupCheck.Attempts = 1
+	c.Frigate.StartupCheck.Interval = 1
+	Internal.Status.Frigate.API = "ok"
+
+	result := c.validateFrigateServer()
+	if len(result) != 1 {
+		t.Errorf("Expected 1 error, got: %v", result)
+	}
+	if Internal.Status.Frigate.API != "unreachable" {
+		t.Errorf("Expected API status unreachable, got: %v", Internal.Status.Frigate.API)
 	}
 }

@@ -120,9 +120,10 @@ func main() {
 					log.Warn().
 						Err(err).
 						Msg("Unable to reach polling monitoring URL")
+				} else {
+					config.Internal.Status.Monitor = "ok"
+					log.Debug().Msg("Completed monitoring check-in.")
 				}
-				config.Internal.Status.Monitor = "ok"
-				log.Debug().Msg("Completed monitoring check-in.")
 				time.Sleep(time.Duration(config.ConfigData.Monitor.Interval) * time.Second)
 			}
 		}()

@@ -231,7 +231,7 @@ type Webhook struct {
 	Server      string              `koanf:"server" json:"server,omitempty" doc:"Webhook address" default:""`
 	Insecure    bool                `koanf:"ignoressl" json:"insecure,omitempty" doc:"Ignore TLS/SSL errors" default:"false"`
 	Method      string              `koanf:"method" json:"method,omitempty" enum:"GET,POST" doc:"HTTP method for webhook notifications" default:"POST"`
-	Params      []map[string]string `fix:"params" json:"params,omitempty" doc:"URL parameters for webhook notifications"`
+	Params      []map[string]string `koanf:"params" json:"params,omitempty" doc:"URL parameters for webhook notifications"`
 	Headers     []map[string]string `koanf:"headers" json:"headers,omitempty" doc:"HTTP headers for webhook notifications"`
 	Template    interface{}         `koanf:"template" json:"template,omitempty" doc:"Custom message template"`
 }

@@ -46,6 +46,10 @@ func processReview(review models.Review) {
 	// Check if audio-only event
 	if len(review.Data.Detections) == 0 && len(review.Data.Audio) != 0 {
 		if config.ConfigData.Alerts.General.AudioOnly == "allow" {
+			// No detections to run through event filters, so check these here
+			if !notificationsAllowed(review.ID, review.Camera) {
+				return
+			}
 			// Assemble some info via Review item, since there is no detection event to look up
 			var audioEvent models.Event
 			audioEvent.StartTime = review.StartTime
@@ -68,7 +72,7 @@ func processReview(review models.Review) {
 	for _, id := range review.Data.Detections {
 		url := fmt.Sprintf("%s/api/events/%s", config.ConfigData.Frigate.Server, id)
 
-		response, err := util.HTTPGet(url, config.ConfigData.Frigate.Insecure, "")
+		response, err := util.HTTPGet(url, config.ConfigData.Frigate.Insecure, "", config.ConfigData.Frigate.Headers...)
 		if err != nil {
 			config.Internal.Status.Frigate.API = "unreachable"
 			log.Error().

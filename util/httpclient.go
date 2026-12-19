@@ -170,7 +170,7 @@ func HTTPPost(url string, insecure bool, payload []byte, params string, headers 
 
 	var response *http.Response
 	retry := 1
-	for retry <= 6 {
+	for {
 		// Setup new HTTP Request
 		req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(payload))
 		if err != nil {
@@ -223,7 +223,7 @@ func HTTPPost(url string, insecure bool, payload []byte, params string, headers 
 		if err == nil {
 			break
 		} else {
-			if retry == HTTPMaxAttempts {
+			if retry >= HTTPMaxAttempts {
 				log.Warn().
 					Int("attempt", retry).
 					Int("max_tries", HTTPMaxAttempts).

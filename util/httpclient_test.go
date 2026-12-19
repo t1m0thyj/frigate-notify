@@ -51,3 +51,31 @@ func TestHTTPConnectionReuse(t *testing.T) {
 		server.Close()
 	}
 }
+
+// Failed POST requests should stop after the configured attempts instead of panicking
+func TestHTTPPostRetriesExhausted(t *testing.T) {
+	originalTimeout, originalAttempts := HTTPTimeout, HTTPMaxAttempts
+	defer func() { HTTPTimeout, HTTPMaxAttempts = originalTimeout, originalAttempts }()
+	HTTPTimeout = 5
+
+	// Server drops every connection without responding
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		conn, _, _ := w.(http.Hijacker).Hijack()
+		conn.Close()
+	}))
+	defer server.Close()
+
+	for _, attempts := range []int{0, 1, 2} {
+		requests.Store(0)
+		HTTPMaxAttempts = attempts
+		if _, err := HTTPPost(server.URL, false, []byte("{}"), ""); err == nil {
+			t.Errorf("Attempts %v: expected error, got nil", attempts)
+		}
+		expected := int32(max(attempts, 1))
+		if got := requests.Load(); got != expected {
+			t.Errorf("Attempts %v: expected %v request(s), got %v", attempts, expected, got)
+		}
+	}
+}

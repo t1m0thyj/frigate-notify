@@ -285,10 +285,10 @@ func (c *Config) validateFrigateServer() []string {
 	max_attempts := c.Frigate.StartupCheck.Attempts
 	interval := c.Frigate.StartupCheck.Interval
 
-	if max_attempts == 0 {
+	if max_attempts <= 0 {
 		max_attempts = 5
 	}
-	if interval == 0 {
+	if interval <= 0 {
 		interval = 30
 	}
 
@@ -332,16 +332,11 @@ func (c *Config) validateFrigateServer() []string {
 		util.FrigatePass = c.Frigate.Password
 	}
 
-	// Check HTTP header template syntax
-	if msg := validateTemplate("Frigate HTTP Headers", c.Alerts.General.Title); msg != "" {
-		connectivityErrors = append(connectivityErrors, msg)
-	}
-
 	// Test connectivity to Frigate
 	log.Debug().Msg("Checking connection to Frigate server...")
 	current_attempt := 1
 	var version int
-	for current_attempt < max_attempts {
+	for current_attempt <= max_attempts {
 		version, err = util.GetFrigateVersion(c.Frigate.Headers)
 		if err != nil {
 			Internal.Status.Frigate.API = "unreachable"
@@ -351,19 +346,22 @@ func (c *Config) validateFrigateServer() []string {
 				Int("max_tries", max_attempts).
 				Int("interval", interval).
 				Msgf("Cannot reach Frigate server at %v", url)
-			time.Sleep(time.Duration(interval) * time.Second)
+			if current_attempt < max_attempts {
+				time.Sleep(time.Duration(interval) * time.Second)
+			}
 			current_attempt += 1
 		} else {
 			Internal.FrigateVersion = version
 			break
 		}
 	}
-	if current_attempt == max_attempts {
+	if err != nil {
 		Internal.Status.Frigate.API = "unreachable"
 		log.Error().
 			Err(err).
 			Msgf("Max attempts reached - Cannot reach Frigate server at %v", url)
 		connectivityErrors = append(connectivityErrors, "Max attempts reached - Cannot reach Frigate server at "+url)
+		return connectivityErrors
 	}
 
 	log.Info().Msgf("Successfully connected to %v", url)
@@ -694,7 +692,7 @@ func (c *Config) validateNtfy(id int) []string {
 	}
 
 	// Check HTTP header template syntax
-	if msg := validateTemplate("Ntfy HTTP Headers", c.Alerts.General.Title); msg != "" {
+	if msg := validateKVTemplates("Ntfy HTTP Headers", c.Alerts.Ntfy[id].Headers); msg != "" {
 		ntfyErrors = append(ntfyErrors, msg+fmt.Sprintf("Profile ID %v", id))
 	}
 
@@ -822,7 +820,11 @@ func (c *Config) validateWebhook(id int) []string {
 		webhookErrors = append(webhookErrors, fmt.Sprintf("No Webhook server specified! Profile ID %v", id))
 	}
 	// Check HTTP header template syntax
-	if msg := validateTemplate("Webhook HTTP Headers", c.Alerts.General.Title); msg != "" {
+	if msg := validateKVTemplates("Webhook HTTP Headers", c.Alerts.Webhook[id].Headers); msg != "" {
+		webhookErrors = append(webhookErrors, msg+fmt.Sprintf("Profile ID %v", id))
+	}
+	// Check HTTP param template syntax
+	if msg := validateKVTemplates("Webhook HTTP Params", c.Alerts.Webhook[id].Params); msg != "" {
 		webhookErrors = append(webhookErrors, msg+fmt.Sprintf("Profile ID %v", id))
 	}
 
@@ -900,6 +902,18 @@ func (c *Config) validateAppMonitoring() []string {
 		monitoringErrors = append(monitoringErrors, "App monitor enabled but no URL specified!")
 	}
 	return monitoringErrors
+}
+
+// validateKVTemplates checks template syntax of each value in a list of key/value pairs, like HTTP headers
+func validateKVTemplates(provider string, list []map[string]string) string {
+	for _, kv := range list {
+		for _, v := range kv {
+			if msg := validateTemplate(provider, v); msg != "" {
+				return msg
+			}
+		}
+	}
+	return ""
 }
 
 func validateTemplate(provider, customTemplate string) string {

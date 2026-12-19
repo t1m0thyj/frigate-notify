@@ -45,6 +45,7 @@ func QueryAPI() {
 		log.Error().
 			Err(err).
 			Msgf("Cannot get %s from %s", appmode, url)
+		return
 	}
 	config.Internal.Status.Health = "ok"
 	config.Internal.Status.Frigate.API = "ok"
