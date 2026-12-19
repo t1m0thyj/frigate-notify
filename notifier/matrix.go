@@ -2,7 +2,6 @@ package notifier
 
 import (
 	"context"
-	"crypto/tls"
 	"io"
 	"net/http"
 	"time"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/0x2142/frigate-notify/config"
 	"github.com/0x2142/frigate-notify/models"
+	"github.com/0x2142/frigate-notify/util"
 )
 
 // SendMatrix pushes alert message to Matrix chat via webhook
@@ -49,8 +49,7 @@ func SendMatrix(event models.Event, snapshot io.Reader, provider notifMeta) {
 	if profile.Insecure {
 		httpClient := &http.Client{Timeout: 10 * time.Second}
 		// Ignore SSL verification if set
-		httpClient.Transport = &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		httpClient.Transport = util.InsecureTransport
 		m.Client = httpClient
 	}
 

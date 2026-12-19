@@ -2,7 +2,6 @@ package util
 
 import (
 	"bytes"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,8 +68,7 @@ func getFrigateAuthToken() error {
 	client := http.Client{Timeout: 10 * time.Second}
 
 	if FrigateInsecure {
-		client.Transport = &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		client.Transport = InsecureTransport
 	}
 
 	auth, _ := http.NewRequest(http.MethodPost, authurl, bytes.NewBuffer(auth_payload))
@@ -83,6 +81,7 @@ func getFrigateAuthToken() error {
 	if err != nil {
 		return err
 	}
+	defer response.Body.Close()
 	if response.StatusCode == 401 {
 		return errors.New("frigate authentication failed - unauthorized")
 	}

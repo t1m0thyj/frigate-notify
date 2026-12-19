@@ -20,6 +20,16 @@ var AppUserAgent string
 var HTTPTimeout int
 var HTTPMaxAttempts int
 
+// InsecureTransport matches Go's default transport, except that certificates are not verified.
+// It must be shared between requests, since each transport keeps its own pool of open connections.
+var InsecureTransport = newInsecureTransport()
+
+func newInsecureTransport() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	return transport
+}
+
 // buildParams creates an escaped param string from a slice
 func BuildHTTPParams(params ...map[string]string) string {
 	paramList := url.Values{}
@@ -53,8 +63,7 @@ func HTTPGet(url string, insecure bool, params string, headers ...map[string]str
 
 	// Ignore SSL verification if set
 	if insecure {
-		client.Transport = &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		client.Transport = InsecureTransport
 	}
 
 	// Set auth cookies if Frigate request & auth is enabled
@@ -156,8 +165,7 @@ func HTTPPost(url string, insecure bool, payload []byte, params string, headers 
 
 	// Ignore SSL verification if set
 	if insecure {
-		client.Transport = &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		client.Transport = InsecureTransport
 	}
 
 	var response *http.Response
