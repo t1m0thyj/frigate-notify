@@ -57,6 +57,7 @@ OpenAPI spec available at `:8000/openapi.json` or `:8000/openapi.yaml`.
      - Includes:
          - App health status & reachability of Frigate API and MQTT broker (if used)
          - Stats on last Frigate event & last notification sent
+         - Whether [presence](./config/file.md#presence) devices are home or away
          - Stats on alerts sent/failed & errors for each notification provider
 
  - (GET) `/api/v1/version`

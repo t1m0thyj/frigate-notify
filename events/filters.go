@@ -3,7 +3,6 @@ package events
 import (
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/rs/zerolog/log"
 
@@ -93,14 +92,6 @@ func checkEventFilters(event models.Event) bool {
 		return false
 	}
 
-	// Check quiet hours
-	if isQuietHours() {
-		log.Info().
-			Str("event_id", event.ID).
-			Msg("Event dropped - Quiet hours.")
-		return false
-	}
-
 	// Check Zone filter
 	if !isAllowedZone(event.ID, event.CurrentZones) {
 		return false
@@ -135,29 +126,6 @@ func checkEventFilters(event models.Event) bool {
 
 	// Default
 	return true
-}
-
-// isQuietHours checks to see if current event time is within window for supressing notifications
-func isQuietHours() bool {
-	currentTime, _ := time.Parse("15:04:05", time.Now().Format("15:04:05"))
-	start, _ := time.Parse("15:04", config.ConfigData.Alerts.Quiet.Start)
-	end, _ := time.Parse("15:04", config.ConfigData.Alerts.Quiet.End)
-	log.Trace().
-		Time("current_time", currentTime).
-		Time("quiet_start", start).
-		Time("quiet_end", end).
-		Msg("Check quiet hours")
-	// Check if quiet period is overnight
-	if end.Before(start) {
-		if currentTime.After(start) || currentTime.Before(end) {
-			return true
-		}
-	}
-	// Otherwise check if between start & end times
-	if currentTime.After(start) && currentTime.Before(end) {
-		return true
-	}
-	return false
 }
 
 // isAllowedZone verifies whether a zone should be allowed to generate a notification

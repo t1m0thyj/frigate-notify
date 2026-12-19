@@ -43,6 +43,13 @@ func processReview(review models.Review) {
 		return
 	}
 
+	// Check that schedule allows notifications from this camera
+	scheduleMode := checkSchedule(review.ID, review.Camera)
+	if scheduleMode == "disarmed" {
+		return
+	}
+	armedBySchedule := scheduleMode == "armed"
+
 	// Check if audio-only event
 	if len(review.Data.Detections) == 0 && len(review.Data.Audio) != 0 {
 		if config.ConfigData.Alerts.General.AudioOnly == "allow" {
@@ -55,6 +62,7 @@ func processReview(review models.Review) {
 			audioEvent.StartTime = review.StartTime
 			audioEvent.Extra.Audio = strings.Join(review.Data.Audio, ",")
 			audioEvent.Camera = review.Camera
+			audioEvent.Extra.ArmedBySchedule = armedBySchedule
 			audioEvent.Extra.ReviewLink = config.ConfigData.Frigate.PublicURL + "/review?id=" + review.ID
 			notifier.SendAlert([]models.Event{audioEvent})
 			return
@@ -107,6 +115,8 @@ func processReview(review models.Review) {
 
 		// Add special link to review page
 		detection.Extra.ReviewLink = config.ConfigData.Frigate.PublicURL + "/review?id=" + review.ID
+
+		detection.Extra.ArmedBySchedule = armedBySchedule
 
 		detections = append(detections, detection)
 	}

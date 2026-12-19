@@ -37,6 +37,13 @@ func processEvent(event models.Event) {
 		Str("event_id", event.ID).
 		Msgf("Event start time: %s", eventTime)
 
+	// Check that schedule allows notifications from this camera
+	scheduleMode := checkSchedule(event.ID, event.Camera)
+	if scheduleMode == "disarmed" {
+		return
+	}
+	event.Extra.ArmedBySchedule = scheduleMode == "armed"
+
 	// Wait for license plate data before notifying, if set
 	if config.ConfigData.Alerts.LicensePlate.Enabled {
 		waitforLPR(&event)

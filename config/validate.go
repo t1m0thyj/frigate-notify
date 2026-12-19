@@ -56,6 +56,16 @@ func (c *Config) Validate() []string {
 		validationErrors = append(validationErrors, results...)
 	}
 
+	// Validate presence detection
+	if results := c.validatePresence(); len(results) > 0 {
+		validationErrors = append(validationErrors, results...)
+	}
+
+	// Validate alert schedule
+	if results := c.validateSchedule(); len(results) > 0 {
+		validationErrors = append(validationErrors, results...)
+	}
+
 	// Validate alert general section settings
 	if results := c.validateAlertGeneral(); len(results) > 0 {
 		validationErrors = append(validationErrors, results...)
@@ -407,6 +417,7 @@ func (c *Config) validateQuietHours() []string {
 	var quietHoursErrors []string
 	// Check quiet hours config
 	if c.Alerts.Quiet.Start != "" || c.Alerts.Quiet.End != "" {
+		log.Warn().Msg("Config option alerts.quiet is deprecated, but will continue to work. Please use a disarmed entry in alerts.schedule instead")
 		timeformat := "15:04"
 		validstart := true
 		validend := true
@@ -423,6 +434,75 @@ func (c *Config) validateQuietHours() []string {
 		}
 	}
 	return quietHoursErrors
+}
+
+func (c *Config) validatePresence() []string {
+	var presenceErrors []string
+	if c.Presence.Interval == 0 {
+		c.Presence.Interval = 30
+	}
+	if c.Presence.AwayAfter == 0 {
+		c.Presence.AwayAfter = 600
+	}
+	if c.Presence.Interval < 0 {
+		presenceErrors = append(presenceErrors, "Presence interval must be non-negative")
+	}
+	// A single missed check should not be enough to be considered away
+	if c.Presence.AwayAfter < c.Presence.Interval*2 {
+		presenceErrors = append(presenceErrors, "Presence away_after must be at least twice the presence interval")
+	}
+	for _, device := range c.Presence.Devices {
+		address, err := util.ProbeAddress(device)
+		if err != nil {
+			presenceErrors = append(presenceErrors, fmt.Sprintf("Presence device %q is not valid: %v", device, err))
+			continue
+		}
+		log.Debug().Msgf("Presence device: %v", address)
+	}
+	return presenceErrors
+}
+
+func (c *Config) validateSchedule() []string {
+	var scheduleErrors []string
+	for id, entry := range c.Alerts.Schedule {
+		mode := strings.ToLower(entry.Mode)
+		if mode != "armed" && mode != "disarmed" {
+			scheduleErrors = append(scheduleErrors, fmt.Sprintf("Option for mode must be 'armed' or 'disarmed' in schedule entry %v", id))
+		}
+
+		switch strings.ToLower(entry.Presence) {
+		case "":
+		case "home", "away":
+			if len(c.Presence.Devices) == 0 {
+				scheduleErrors = append(scheduleErrors, fmt.Sprintf("Schedule entry %v uses presence, but no presence devices are configured", id))
+			}
+			// Cameras are armed by default, so arming only when away does not disarm when home
+			if mode == "armed" && !slices.ContainsFunc(c.Alerts.Schedule[id+1:], func(e models.ScheduleEntry) bool {
+				return strings.ToLower(e.Mode) == "disarmed"
+			}) {
+				log.Warn().Msgf("Schedule entry %v arms cameras when %v, but no later entry disarms them otherwise. Cameras are armed by default", id, strings.ToLower(entry.Presence))
+			}
+		default:
+			scheduleErrors = append(scheduleErrors, fmt.Sprintf("Option for presence must be 'home' or 'away' in schedule entry %v", id))
+		}
+
+		// Entry applies all day if no times are set
+		if entry.Start == "" && entry.End == "" {
+			continue
+		}
+		start, startErr := time.Parse("15:04", entry.Start)
+		if startErr != nil {
+			scheduleErrors = append(scheduleErrors, fmt.Sprintf("Start time for schedule entry %v does not match format: 00:00", id))
+		}
+		end, endErr := time.Parse("15:04", entry.End)
+		if endErr != nil {
+			scheduleErrors = append(scheduleErrors, fmt.Sprintf("End time for schedule entry %v does not match format: 00:00", id))
+		}
+		if startErr == nil && endErr == nil && start.Equal(end) {
+			scheduleErrors = append(scheduleErrors, fmt.Sprintf("Start & end time must be different in schedule entry %v. Remove both to apply all day", id))
+		}
+	}
+	return scheduleErrors
 }
 
 func (c *Config) validateAlertGeneral() []string {
@@ -711,8 +791,12 @@ func (c *Config) validatePushover(id int) []string {
 	if c.Alerts.Pushover[id].Priority < -2 || c.Alerts.Pushover[id].Priority > 2 {
 		pushoverErrors = append(pushoverErrors, fmt.Sprintf("Pushover priority must be between -2 and 2! Profile ID %v", id))
 	}
+	armedPriority := c.Alerts.Pushover[id].ArmedPriority
+	if armedPriority != nil && (*armedPriority < -2 || *armedPriority > 2) {
+		pushoverErrors = append(pushoverErrors, fmt.Sprintf("Pushover armed_priority must be between -2 and 2! Profile ID %v", id))
+	}
 	// Priority 2 is emergency, needs a retry interval & expiration set
-	if c.Alerts.Pushover[id].Priority == 2 {
+	if c.Alerts.Pushover[id].Priority == 2 || (armedPriority != nil && *armedPriority == 2) {
 		if c.Alerts.Pushover[id].Retry == 0 || c.Alerts.Pushover[id].Expire == 0 {
 			pushoverErrors = append(pushoverErrors, fmt.Sprintf("Pushover retry interval & expiration must be set with priority 2! Profile ID %v", id))
 		}

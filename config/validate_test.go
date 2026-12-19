@@ -518,6 +518,80 @@ func TestValidateCooldown(t *testing.T) {
 	}
 }
 
+func TestValidatePresence(t *testing.T) {
+	// Test defaults are set when empty
+	config := Config{}
+	if result := config.validatePresence(); len(result) != 0 {
+		t.Errorf("Expected no errors, Got: %v", result)
+	}
+	if config.Presence.Interval != 30 || config.Presence.AwayAfter != 600 {
+		t.Errorf("Expected defaults to be set, Got: %+v", config.Presence)
+	}
+
+	tests := []struct {
+		presence models.Presence
+		expected int
+	}{
+		{models.Presence{Devices: []string{"192.0.2.10", "phone.lan:80"}, Interval: 60, AwayAfter: 120}, 0},
+		{models.Presence{Devices: []string{"", "192.0.2.10:abc"}}, 2},
+		{models.Presence{Interval: 60, AwayAfter: 119}, 1},
+		{models.Presence{Interval: -1}, 1},
+	}
+	for _, test := range tests {
+		config := Config{Presence: test.presence}
+		if result := config.validatePresence(); len(result) != test.expected {
+			t.Errorf("%+v: Expected: %v error(s), Got: %v", test.presence, test.expected, result)
+		}
+	}
+}
+
+func TestValidateSchedule(t *testing.T) {
+	tests := []struct {
+		entry    models.ScheduleEntry
+		devices  []string
+		expected int
+	}{
+		{models.ScheduleEntry{Mode: "armed"}, nil, 0},
+		{models.ScheduleEntry{Start: "22:00", End: "7:00", Mode: "Disarmed"}, nil, 0},
+		{models.ScheduleEntry{Presence: "home", Mode: "disarmed"}, []string{"192.0.2.10"}, 0},
+		{models.ScheduleEntry{Presence: "away", Mode: "armed"}, []string{"192.0.2.10"}, 0},
+		// Presence requires devices
+		{models.ScheduleEntry{Presence: "home", Mode: "disarmed"}, nil, 1},
+		{models.ScheduleEntry{Presence: "work", Mode: "disarmed"}, []string{"192.0.2.10"}, 1},
+		{models.ScheduleEntry{}, nil, 1},
+		{models.ScheduleEntry{Mode: "sometimes"}, nil, 1},
+		{models.ScheduleEntry{Start: "22:00", Mode: "armed"}, nil, 1},
+		{models.ScheduleEntry{Start: "abc", End: "25:00", Mode: "armed"}, nil, 2},
+		{models.ScheduleEntry{Start: "07:00", End: "07:00", Mode: "armed"}, nil, 1},
+	}
+	for _, test := range tests {
+		config := Config{Presence: models.Presence{Devices: test.devices}}
+		config.Alerts.Schedule = []models.ScheduleEntry{test.entry}
+		if result := config.validateSchedule(); len(result) != test.expected {
+			t.Errorf("%+v: Expected: %v error(s), Got: %v", test.entry, test.expected, result)
+		}
+	}
+}
+
+func TestValidatePushoverArmedPriority(t *testing.T) {
+	tests := []struct{ priority, retry, expire, expected int }{
+		{1, 0, 0, 0},
+		{3, 0, 0, 1},
+		{2, 60, 600, 0},
+		// Missing retry & expiration, and retry under minimum
+		{2, 0, 0, 2},
+	}
+	for _, test := range tests {
+		config := Config{}
+		config.Alerts.Pushover = []models.Pushover{{
+			Token: "abcd", Userkey: "abcd", ArmedPriority: &test.priority, Retry: test.retry, Expire: test.expire,
+		}}
+		if result := config.validatePushover(0); len(result) != test.expected {
+			t.Errorf("%+v: Expected: %v error(s), Got: %v", test, test.expected, result)
+		}
+	}
+}
+
 func TestValidateKVTemplates(t *testing.T) {
 	good := []map[string]string{{"Authorization": "Bearer abc"}, {"X-Camera": "{{ .Camera }}"}}
 	if msg := validateKVTemplates("Test", good); msg != "" {

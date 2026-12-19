@@ -39,7 +39,7 @@ func SendPushoverMessage(event models.Event, snapshot io.Reader, provider notifM
 	notif := &pushover.Message{
 		Message:  message,
 		Title:    title,
-		Priority: profile.Priority,
+		Priority: pushoverPriority(profile, event),
 		Sound:    profile.Sound,
 		HTML:     true,
 		TTL:      time.Duration(profile.TTL) * time.Second,
@@ -113,4 +113,12 @@ func SendPushoverMessage(event models.Event, snapshot io.Reader, provider notifM
 		Msgf("Alert sent")
 	status.NotifSuccess()
 
+}
+
+// pushoverPriority returns the message priority, which may be different if camera is armed by a schedule entry
+func pushoverPriority(profile models.Pushover, event models.Event) int {
+	if event.Extra.ArmedBySchedule && profile.ArmedPriority != nil {
+		return *profile.ArmedPriority
+	}
+	return profile.Priority
 }

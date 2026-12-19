@@ -12,4 +12,5 @@ func init() {
 	Internal.Status.Frigate.API = "n/a"
 	Internal.Status.Frigate.MQTT = "n/a"
 	Internal.Status.Monitor = "n/a"
+	Internal.Status.Presence = "n/a"
 }

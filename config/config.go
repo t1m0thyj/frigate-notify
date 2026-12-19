@@ -20,10 +20,11 @@ import (
 )
 
 type Config struct {
-	App     models.App     `koanf:"app" json:"app" required:"false"`
-	Frigate models.Frigate `koanf:"frigate" json:"frigate" required:"true"`
-	Alerts  models.Alerts  `koanf:"alerts" json:"alerts" required:"true"`
-	Monitor models.Monitor `koanf:"monitor" json:"monitor" required:"false"`
+	App      models.App      `koanf:"app" json:"app" required:"false"`
+	Frigate  models.Frigate  `koanf:"frigate" json:"frigate" required:"true"`
+	Alerts   models.Alerts   `koanf:"alerts" json:"alerts" required:"true"`
+	Presence models.Presence `koanf:"presence" json:"presence,omitempty" required:"false"`
+	Monitor  models.Monitor  `koanf:"monitor" json:"monitor" required:"false"`
 }
 
 var ConfigData Config

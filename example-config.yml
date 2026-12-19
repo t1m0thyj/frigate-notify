@@ -116,11 +116,29 @@ alerts:
     # Set to `drop` to disallow this
     audio_only: allow
 
-  # If configured, ignore events between times below
-  quiet:
-    # Start / end times in 24 hour format (ex. 4:00 or 22:30)
-    start:
-    end:
+  # Arm or disarm cameras, based on time of day & whether anyone is home
+  # First entry matching the camera, time, & presence applies. If none match, the camera is armed
+  schedule:
+    # Example: Quiet hours for all cameras. Keep this first, so it applies before other entries
+    # - start: 23:00
+    #   end: 06:00
+    #   mode: disarmed
+    # Example: Disarm during the day while someone is home. Otherwise armed, including all night
+    # - cameras:
+    #     - front_door
+    #     - driveway
+    #   # Start / end times in 24 hour format. Leave both blank to apply all day
+    #   start: 07:00
+    #   end: 22:00
+    #   # `home` or `away`, or leave blank for both. Requires presence devices, configured below
+    #   presence: home
+    #   # `armed` to send notifications, or `disarmed` to drop them
+    #   mode: disarmed
+    # Optional: Explicitly arm at all other times, to use Pushover `armed_priority`
+    # - cameras:
+    #     - front_door
+    #     - driveway
+    #   mode: armed
 
   zones:
     # Allow notifications for events outside a zone
@@ -270,7 +288,10 @@ alerts:
     sound:
     # Optional message priority, default is 0
     priority:
-    # If priority is 2, retry & expiration must be set
+    # Optional priority for cameras armed by a schedule entry, instead of the above
+    # For example, 1 is high priority & bypasses Pushover quiet hours
+    armed_priority:
+    # If either priority is 2, retry & expiration must be set
     # Values in seconds. Retry must be 30 or higher
     retry:
     expire:
@@ -360,6 +381,19 @@ alerts:
     # Custom notification template, if desired
     # Note that template must be valid JSON
     template:
+
+## Presence Detection
+# Someone is considered home while any of these devices are reachable on the network
+# Used by schedule entries with `presence` set
+presence:
+  # List of IP addresses or hostnames, such as phones. Use static IPs or DHCP reservations
+  devices:
+    # - 192.168.1.50
+  # Interval between checking for devices, in seconds (Default: 30)
+  interval:
+  # Seconds without any device responding before considered away (Default: 600)
+  # Phones may stop responding while asleep, so avoid setting this too low
+  away_after:
 
 ## App Monitoring
 # Sends HTTP GET to provided URL for aliveness checks

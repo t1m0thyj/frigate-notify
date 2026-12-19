@@ -65,4 +65,5 @@ type ExtraFields struct {
 	ReviewLink          string
 	CameraName          string
 	Audio               string
+	ArmedBySchedule     bool
 }

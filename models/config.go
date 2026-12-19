@@ -59,23 +59,24 @@ type Cameras struct {
 }
 
 type Alerts struct {
-	General      General      `koanf:"general" json:"general,omitempty" doc:"Common alert settings"`
-	Quiet        Quiet        `koanf:"quiet" json:"quiet,omitempty" doc:"Alert quiet periods"`
-	Zones        Zones        `koanf:"zones" json:"zones,omitempty" doc:"Allow/Block zones from alerting"`
-	Labels       Labels       `koanf:"labels" json:"labels,omitempty" doc:"Allow/Block labels from alerting"`
-	SubLabels    Labels       `koanf:"sublabels" json:"sublabels,omitempty" doc:"Allow/Block sublabels from alerting"`
-	LicensePlate LicensePlate `koanf:"license_plate" json:"license_plate,omitempty" doc:"License plate recognition settings"`
-	AppriseAPI   []AppriseAPI `koanf:"apprise_api" json:"apprise_api,omitempty" doc:"Apprise API notification settings"`
-	Discord      []Discord    `koanf:"discord" json:"discord,omitempty" doc:"Discord notification settings"`
-	Gotify       []Gotify     `koanf:"gotify" json:"gotify,omitempty" doc:"Gotify notification settings"`
-	Matrix       []Matrix     `koanf:"matrix" json:"matrix,omitempty" doc:"Matrix notification settings"`
-	Mattermost   []Mattermost `koanf:"mattermost" json:"mattermost,omitempty" doc:"Mattermost notification settings"`
-	Ntfy         []Ntfy       `koanf:"ntfy" json:"ntfy,omitempty" doc:"Ntfy notification settings"`
-	Pushover     []Pushover   `koanf:"pushover" json:"pushover,omitempty" doc:"Pushover notification settings"`
-	Signal       []Signal     `koanf:"signal" json:"signal,omitempty" doc:"Signal notification settings"`
-	SMTP         []SMTP       `koanf:"smtp" json:"smtp,omitempty" doc:"SMTP notification settings"`
-	Telegram     []Telegram   `koanf:"telegram" json:"telegram,omitempty" doc:"Telegram notification settings"`
-	Webhook      []Webhook    `koanf:"webhook" json:"webhook,omitempty" doc:"Webhook notification settings"`
+	General      General         `koanf:"general" json:"general,omitempty" doc:"Common alert settings"`
+	Quiet        Quiet           `koanf:"quiet" json:"quiet,omitempty" doc:"Deprecated: Use a disarmed schedule entry instead. Alert quiet periods"`
+	Schedule     []ScheduleEntry `koanf:"schedule" json:"schedule,omitempty" doc:"Arm or disarm cameras, based on time of day & presence. First matching entry applies"`
+	Zones        Zones           `koanf:"zones" json:"zones,omitempty" doc:"Allow/Block zones from alerting"`
+	Labels       Labels          `koanf:"labels" json:"labels,omitempty" doc:"Allow/Block labels from alerting"`
+	SubLabels    Labels          `koanf:"sublabels" json:"sublabels,omitempty" doc:"Allow/Block sublabels from alerting"`
+	LicensePlate LicensePlate    `koanf:"license_plate" json:"license_plate,omitempty" doc:"License plate recognition settings"`
+	AppriseAPI   []AppriseAPI    `koanf:"apprise_api" json:"apprise_api,omitempty" doc:"Apprise API notification settings"`
+	Discord      []Discord       `koanf:"discord" json:"discord,omitempty" doc:"Discord notification settings"`
+	Gotify       []Gotify        `koanf:"gotify" json:"gotify,omitempty" doc:"Gotify notification settings"`
+	Matrix       []Matrix        `koanf:"matrix" json:"matrix,omitempty" doc:"Matrix notification settings"`
+	Mattermost   []Mattermost    `koanf:"mattermost" json:"mattermost,omitempty" doc:"Mattermost notification settings"`
+	Ntfy         []Ntfy          `koanf:"ntfy" json:"ntfy,omitempty" doc:"Ntfy notification settings"`
+	Pushover     []Pushover      `koanf:"pushover" json:"pushover,omitempty" doc:"Pushover notification settings"`
+	Signal       []Signal        `koanf:"signal" json:"signal,omitempty" doc:"Signal notification settings"`
+	SMTP         []SMTP          `koanf:"smtp" json:"smtp,omitempty" doc:"SMTP notification settings"`
+	Telegram     []Telegram      `koanf:"telegram" json:"telegram,omitempty" doc:"Telegram notification settings"`
+	Webhook      []Webhook       `koanf:"webhook" json:"webhook,omitempty" doc:"Webhook notification settings"`
 }
 
 type General struct {
@@ -104,6 +105,14 @@ type LicensePlate struct {
 type Quiet struct {
 	Start string `koanf:"start" json:"start,omitempty" example:"02:30" pattern:"(\d)?\d:\d\d" doc:"Start time for quiet hours" default:""`
 	End   string `koanf:"end" json:"end,omitempty" example:"05:45" pattern:"(\d)?\d:\d\d" doc:"End time for quiet hours" default:""`
+}
+
+type ScheduleEntry struct {
+	Cameras  []string `koanf:"cameras" json:"cameras,omitempty" doc:"Cameras this entry applies to. Applies to all cameras if empty"`
+	Start    string   `koanf:"start" json:"start,omitempty" example:"07:00" doc:"Start time for this entry. Applies all day if start & end are empty" default:""`
+	End      string   `koanf:"end" json:"end,omitempty" example:"22:00" doc:"End time for this entry" default:""`
+	Presence string   `koanf:"presence" json:"presence,omitempty" enum:"home,away" doc:"Only apply this entry when someone is home, or everyone is away. Applies to both if empty"`
+	Mode     string   `koanf:"mode" json:"mode" enum:"armed,disarmed" doc:"Whether cameras send notifications while this entry applies"`
 }
 
 type Zones struct {
@@ -184,15 +193,16 @@ type Ntfy struct {
 }
 
 type Pushover struct {
-	AlertCommon `koanf:",squash"`
-	Token       string `koanf:"token" json:"token,omitempty" doc:"Pushover app token" default:""`
-	Userkey     string `koanf:"userkey" json:"userkey,omitempty" doc:"Pushover user key" default:""`
-	Devices     string `koanf:"devices" json:"devices,omitempty" doc:"Pushover devices to target for notification" default:""`
-	Sound       string `koanf:"sound" json:"sound,omitempty" doc:"Pushover notification sound" default:"pushover"`
-	Priority    int    `koanf:"priority" json:"priority,omitempty" minimum:"-2" maximum:"2" doc:"Pushover message priority" default:"0"`
-	Retry       int    `koanf:"retry" json:"retry,omitempty" doc:"Retry interval for emergency notifications (Priority 2)" default:"0"`
-	Expire      int    `koanf:"expire" json:"expire,omitempty" doc:"Expiration timer for emergency notifications (Priority 2)" default:"0"`
-	TTL         int    `koanf:"ttl" json:"ttl,omitempty" doc:"Time to Live for notification messages" default:"0"`
+	AlertCommon   `koanf:",squash"`
+	Token         string `koanf:"token" json:"token,omitempty" doc:"Pushover app token" default:""`
+	Userkey       string `koanf:"userkey" json:"userkey,omitempty" doc:"Pushover user key" default:""`
+	Devices       string `koanf:"devices" json:"devices,omitempty" doc:"Pushover devices to target for notification" default:""`
+	Sound         string `koanf:"sound" json:"sound,omitempty" doc:"Pushover notification sound" default:"pushover"`
+	Priority      int    `koanf:"priority" json:"priority,omitempty" minimum:"-2" maximum:"2" doc:"Pushover message priority" default:"0"`
+	ArmedPriority *int   `koanf:"armed_priority" json:"armed_priority,omitempty" yaml:"armed_priority,omitempty" minimum:"-2" maximum:"2" doc:"Pushover message priority when camera is armed by a schedule entry. Uses priority if not set"`
+	Retry         int    `koanf:"retry" json:"retry,omitempty" doc:"Retry interval for emergency notifications (Priority 2)" default:"0"`
+	Expire        int    `koanf:"expire" json:"expire,omitempty" doc:"Expiration timer for emergency notifications (Priority 2)" default:"0"`
+	TTL           int    `koanf:"ttl" json:"ttl,omitempty" doc:"Time to Live for notification messages" default:"0"`
 }
 
 type Signal struct {
@@ -234,6 +244,12 @@ type Webhook struct {
 	Params      []map[string]string `koanf:"params" json:"params,omitempty" doc:"URL parameters for webhook notifications"`
 	Headers     []map[string]string `koanf:"headers" json:"headers,omitempty" doc:"HTTP headers for webhook notifications"`
 	Template    interface{}         `koanf:"template" json:"template,omitempty" doc:"Custom message template"`
+}
+
+type Presence struct {
+	Devices   []string `koanf:"devices" json:"devices,omitempty" doc:"Devices that indicate someone is home when reachable, as IP/hostname with optional port"`
+	Interval  int      `koanf:"interval" json:"interval,omitempty" minimum:"1" maximum:"65535" doc:"Interval between checking for devices, in seconds" default:"30"`
+	AwayAfter int      `koanf:"away_after" json:"away_after,omitempty" yaml:"away_after" minimum:"1" maximum:"10000000" doc:"Seconds without any device responding before considered away" default:"600"`
 }
 
 type Monitor struct {

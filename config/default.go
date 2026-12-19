@@ -63,6 +63,7 @@ var DefaultConfig Config = Config{
 			Start: "",
 			End:   "",
 		},
+		Schedule: nil,
 		Zones: models.Zones{
 			Unzoned: "allow",
 			Allow:   nil,
@@ -83,6 +84,11 @@ var DefaultConfig Config = Config{
 			Allow:   nil,
 			Block:   nil,
 		},
+	},
+	Presence: models.Presence{
+		Devices:   nil,
+		Interval:  30,
+		AwayAfter: 600,
 	},
 	Monitor: models.Monitor{
 		Enabled:  false,

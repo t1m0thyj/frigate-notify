@@ -16,6 +16,7 @@ type Status struct {
 	LastEvent        time.Time         `json:"last_event" example:"0001-01-01T00:00:00Z" doc:"Timestamp of last received event from Frigate"`
 	LastNotification time.Time         `json:"last_notification" example:"0001-01-01T00:00:00Z" doc:"Timestamp of last sent notification"`
 	Notifications    Notifiers         `json:"notifications" doc:"Status of notification providers"`
+	Presence         string            `json:"presence" example:"home" doc:"Whether presence devices are home or away"`
 	Monitor          string            `json:"monitor" example:"ok" doc:"Health of reporting state to external health monitor app"`
 }
 

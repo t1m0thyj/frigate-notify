@@ -19,6 +19,7 @@ import (
 	"github.com/0x2142/frigate-notify/config"
 	"github.com/0x2142/frigate-notify/events"
 	"github.com/0x2142/frigate-notify/notifier"
+	"github.com/0x2142/frigate-notify/presence"
 	"github.com/0x2142/frigate-notify/util"
 )
 
@@ -128,6 +129,9 @@ func main() {
 			}
 		}()
 	}
+
+	// Start presence detection
+	presence.Start()
 
 	// Set up event cache
 	events.InitZoneCache()

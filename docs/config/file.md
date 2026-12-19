@@ -265,9 +265,74 @@ alerts:
     audio_only:
 ```
 
+### Schedule
+
+Arm or disarm cameras based on time of day & whether anyone is home. Cameras only send notifications while armed.
+
+Entries are checked in order, and the first one matching the camera, current time, & presence applies. If no entries match, the camera is **armed**.
+
+- **cameras** (Optional)
+    - List of cameras this entry applies to. Names must match Frigate configuration
+    - If left empty, entry applies to all cameras
+- **start** (Optional)
+    - When this entry begins, in 24-hour format
+    - Required if `end` is configured. If both are left empty, entry applies all day
+- **end** (Optional)
+    - When this entry ends, in 24-hour format. May be earlier than `start` to span midnight
+    - Required if `start` is configured
+- **presence** (Optional)
+    - Set to `home` to only apply this entry while someone is home, or `away` while nobody is home
+    - If left empty, entry applies in both cases
+    - Requires [presence](#presence) devices to be configured
+- **mode** (Required)
+    - Set to `armed` to send notifications, or `disarmed` to drop them
+
+!!! note
+    Times use the app's local time zone. If running in Docker, set this via the `TZ` environment variable.
+
+    The schedule does not override other settings. Cooldowns & filters still apply while armed.
+
+In the example below, cameras are disarmed during the day while someone is home. They are armed during the day if nobody is home, and always armed at night:
+
+```yaml title="Config File Snippet"
+alerts:
+  schedule:
+    - cameras:
+        - front_door
+        - driveway
+      start: 07:00
+      end: 22:00
+      presence: home
+      mode: disarmed
+```
+
+Cameras do not need an `armed` entry to send notifications, but adding one allows alert providers to treat them differently, such as [Pushover](#pushover) with `armed_priority`. For example, add this after the entry above to cover all other times:
+
+```yaml title="Config File Snippet"
+    - cameras:
+        - front_door
+        - driveway
+      mode: armed
+```
+
+To set quiet hours for all cameras, leave out `cameras`. Put this entry first, so that it applies before any others:
+
+```yaml title="Config File Snippet"
+alerts:
+  schedule:
+    - start: 23:00
+      end: 06:00
+      mode: disarmed
+```
+
 ### Quiet Hours
 
-Define a quiet period & supress alerts during this time.
+!!! warning "Deprecated"
+    Please use a `disarmed` entry in the [schedule](#schedule) instead. Existing configs will continue to work, and quiet hours are applied before any schedule entries.
+
+    This does not affect quiet hours under [alert provider filters](./profilesandfilters.md), which are still supported.
+
+Define a quiet period & suppress alerts during this time.
 
 - **start** (Optional)
     - Env: `FN_ALERTS__QUIET__START`
@@ -702,15 +767,20 @@ alerts:
     - Env: `FN_ALERTS__PUSHOVER__PRIORITY`
     - Optionally set message priority
     - Valid priorities are -2, -1, 0, 1, 2
+- **armed_priority** (Optional)
+    - Env: `FN_ALERTS__PUSHOVER__ARMED_PRIORITY`
+    - Optionally set a different priority for cameras armed by a [schedule](#schedule) entry
+    - For example, set to 1 for high priority, which bypasses the recipient's Pushover quiet hours
+    - Cameras that are only armed by default, with no matching schedule entry, use `priority` instead
 - **retry** (Optional)
     - Env: `FN_ALERTS__PUSHOVER__RETRY`
     - Message retry in seconds until message is acknowledged
-    - If `priority` is set to 2, this is required
+    - If `priority` or `armed_priority` is set to 2, this is required
     - Minimum value is 30 seconds
 - **expire** (Optional)
     - Env: `FN_ALERTS__PUSHOVER__EXPIRE`
     - Expiration timer for message retry
-    - If `priority` is set to 2, this is required
+    - If `priority` or `armed_priority` is set to 2, this is required
 - **ttl** (Optional)
     - Env: `FN_ALERTS__PUSHOVER__TTL`
     - Optionally set lifetime of message, in seconds
@@ -732,6 +802,7 @@ alerts:
     devices: device1,device2
     sound:
     priority: 0
+    armed_priority: 1
     retry:
     expire:
     ttl:
@@ -991,6 +1062,39 @@ alerts:
     headers:
     template:
 ```
+
+## Presence
+
+Detect whether anyone is home by checking if devices, such as phones, are reachable on the network. This is used by [schedule](#schedule) entries with `presence` set.
+
+Someone is considered home as soon as **any** device responds. Once no device has responded for the `away_after` period, everyone is considered away. Until a device is first seen after the app starts, everyone is also considered away.
+
+- **devices** (Optional)
+    - Env: `FN_PRESENCE__DEVICES`
+    - List of device IP addresses or hostnames, with optional port (ex. `192.168.1.50` or `192.168.1.50:8080`)
+    - If configuring via environment variable, separate devices by semicolon
+- **interval** (Optional - Default: `30`)
+    - Env: `FN_PRESENCE__INTERVAL`
+    - How frequently to check for devices, in seconds
+- **away_after** (Optional - Default: `600`)
+    - Env: `FN_PRESENCE__AWAY_AFTER`
+    - How long no device must respond before everyone is considered away, in seconds
+    - Must be at least twice the `interval`
+    - Phones may stop responding while asleep. If presence changes to away while at home, increase this value
+
+```yaml title="Config File Snippet"
+presence:
+  devices:
+    - 192.168.1.50
+  interval: 30
+  away_after: 600
+```
+
+!!! note "Device setup"
+    - Reserve a static IP address for each device on your router. Disable rotating / randomized MAC addresses on the phone for your home Wi-Fi, otherwise the reservation will stop working
+    - Devices are checked by opening a TCP connection, by default to port `62078` which is open on iPhones. Other devices do not need this port open, since refusing the connection also counts as a response
+    - If a firewall sits between this app & the device, such as with separate VLANs, it must allow this connection & must not reject connections on behalf of the device
+    - Current presence is logged whenever it changes, and is available from the [API](../api.md#status)
 
 ## Monitor
 

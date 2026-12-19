@@ -52,9 +52,13 @@ alerts:
     recheck_delay:
     audio_only:
 
-  quiet:
-    start:
-    end:
+  schedule:
+    - cameras:
+        - test_cam_02
+      start: 07:00
+      end: 22:00
+      presence:
+      mode: armed
 
   zones:
     unzoned: allow
@@ -139,6 +143,7 @@ alerts:
     devices:
     sound:
     priority:
+    armed_priority:
     retry:
     expire:
     ttl:
@@ -182,6 +187,11 @@ alerts:
     headers:
     template:
 
+
+presence:
+  devices:
+  interval:
+  away_after:
 
 monitor:
   enabled: false
