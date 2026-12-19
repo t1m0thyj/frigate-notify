@@ -35,6 +35,10 @@ OpenAPI spec available at `:8000/openapi.json` or `:8000/openapi.yaml`.
  - (GET / POST) `/api/v1/notif_state`
      - Retrieve or set global notification state
      - Can be used to dynamically silence all notifications from Frigate-Notify
+     - To snooze, include a `duration` in seconds. Notifications are enabled again once it has passed
+         - Example: `curl -X POST http://localhost:8000/api/v1/notif_state -H "Content-Type: application/json" -d '{"enabled": false, "duration": 3600}'`
+         - Sending another request replaces the current snooze. Use `{"enabled": true}` to end it early
+     - State is not saved, so notifications are always enabled after restarting the app
 
  - (POST) `/api/v1/notif_test`
      - Trigger test notification via all configured notification providers
